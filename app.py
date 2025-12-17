@@ -4,11 +4,10 @@ import html
 from flask import Flask, request, jsonify
 
 APP = Flask(__name__)
-OWNER = os.getenv("OWNER", "UNKNOWN")
-MODE = "patched"  # 修改為 patched 表示已修補
+OWNER = os.getenv("OWNER", "412630369")
+MODE = "patched"  
 DB = "users.db"
 
-# in-memory comments (demo)
 COMMENTS = []
 
 def q_one(sql: str):
@@ -51,10 +50,7 @@ def login():
     username = request.form.get("username", "")
     password = request.form.get("password", "")
 
-    # ==========================================================
-    # 【修補完成】SQL Injection 修補
-    # 使用參數化查詢，防止 ' OR '1'='1 攻擊
-    # ==========================================================
+    
     sql = "SELECT role FROM users WHERE username=? AND password=?"
     row = q_one_params(sql, (username, password))
 
@@ -64,20 +60,14 @@ def login():
 
 @APP.route("/comment", methods=["GET", "POST"])
 def comment():
-    # ==========================================================
-    # 【修補完成】XSS 修補
-    # 使用 html.escape 處理輸入，防止 <script> 執行
-    # ==========================================================
     if request.method == "POST":
         text = request.form.get("text", "")
-        # 在存入之前或輸出時做 escape。這裡我們選擇在存入時處理：
-        safe_text = html.escape(text)
-        COMMENTS.append(safe_text)
+        COMMENTS.append(text) 
 
     page = "<h2>Comments</h2><ul>"
     for c in COMMENTS:
-        # 這裡已經過 escape，可以安全輸出
-        page += f"<li>{c}</li>"
+        safe = html.escape(c)
+        page += f"<li>{safe}</li>"
     page += "</ul>"
 
     page += (
@@ -92,7 +82,7 @@ def comment():
 @APP.get("/")
 def index():
     return (
-        "<h2>mini-login (Patched Version)</h2>"
+        "<h2>mini-login</h2>"
         f"<p id='owner'>Server Owner: {OWNER}</p>"
         "<ul>"
         "<li>Login: <a href='/login'>/login</a></li>"
