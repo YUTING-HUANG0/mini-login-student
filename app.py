@@ -5,7 +5,7 @@ from flask import Flask, request, jsonify
 
 APP = Flask(__name__)
 OWNER = os.getenv("OWNER", "UNKNOWN")
-MODE = os.getenv("MODE", "vuln")  # vuln / patched（僅顯示用）
+MODE = "patched"  # 修改為 patched 表示已修補
 DB = "users.db"
 
 # in-memory comments (demo)
@@ -52,15 +52,11 @@ def login():
     password = request.form.get("password", "")
 
     # ==========================================================
-    # SQL Injection（脆弱版）
-    # TODO(學生修補)：改成參數化查詢（Prepared / Parameterized）
-    # 目標：payload username="' OR '1'='1" 不得再登入成功（應回 401）
+    # 【修補完成】SQL Injection 修補
+    # 使用參數化查詢，防止 ' OR '1'='1 攻擊
     # ==========================================================
-    sql = (
-        "SELECT role FROM users "
-        f"WHERE username='{username}' AND password='{password}'"
-    )
-    row = q_one(sql)
+    sql = "SELECT role FROM users WHERE username=? AND password=?"
+    row = q_one_params(sql, (username, password))
 
     if row:
         return jsonify({"login": "ok", "owner": OWNER, "role": row[0]}), 200
@@ -69,17 +65,18 @@ def login():
 @APP.route("/comment", methods=["GET", "POST"])
 def comment():
     # ==========================================================
-    # XSS（脆弱版）
-    # TODO(學生修補)：輸出前做 html.escape，避免 <script> 被執行
-    # 目標：payload <script>alert('XSS')</script> 不得觸發 alert
+    # 【修補完成】XSS 修補
+    # 使用 html.escape 處理輸入，防止 <script> 執行
     # ==========================================================
     if request.method == "POST":
         text = request.form.get("text", "")
-        COMMENTS.append(text)
+        # 在存入之前或輸出時做 escape。這裡我們選擇在存入時處理：
+        safe_text = html.escape(text)
+        COMMENTS.append(safe_text)
 
     page = "<h2>Comments</h2><ul>"
     for c in COMMENTS:
-        # 脆弱：未編碼直接輸出
+        # 這裡已經過 escape，可以安全輸出
         page += f"<li>{c}</li>"
     page += "</ul>"
 
@@ -94,9 +91,8 @@ def comment():
 
 @APP.get("/")
 def index():
-    # 簡單首頁（含 owner）
     return (
-        "<h2>mini-login</h2>"
+        "<h2>mini-login (Patched Version)</h2>"
         f"<p id='owner'>Server Owner: {OWNER}</p>"
         "<ul>"
         "<li>Login: <a href='/login'>/login</a></li>"
